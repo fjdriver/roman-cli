@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 )
 
 const usageLine = "usage: roman [--to roman|int] VALUE"
@@ -22,7 +23,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, usageLine)
 		fs.PrintDefaults()
 	}
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(orderedArgs(args)); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
@@ -30,7 +31,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return 2
 	}
-	switch *target {
+	switch strings.ToLower(*target) {
 	case "roman":
 		value, err := strconv.Atoi(fs.Arg(0))
 		if err != nil {
@@ -56,4 +57,28 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "roman: unknown output format %q\n", *target)
 		return 2
 	}
+}
+
+func orderedArgs(args []string) []string {
+	var flags []string
+	var positional []string
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		switch {
+		case arg == "--to" || arg == "-to":
+			flags = append(flags, arg)
+			if index+1 < len(args) {
+				flags = append(flags, args[index+1])
+				index++
+			}
+		case strings.HasPrefix(arg, "--to=") || strings.HasPrefix(arg, "-to="):
+			flags = append(flags, arg)
+		default:
+			positional = append(positional, arg)
+		}
+	}
+	if len(positional) > 0 {
+		flags = append(flags, "--")
+	}
+	return append(flags, positional...)
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"strings"
 	"testing"
@@ -88,5 +89,39 @@ func TestRomanToIntRejectsBadInput(t *testing.T) {
 		if !strings.Contains(err.Error(), test.want) {
 			t.Fatalf("RomanToInt(%q) error = %q, want substring %q", test.input, err, test.want)
 		}
+	}
+}
+
+func TestRun(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		code    int
+		out     string
+		errPart string
+	}{
+		{"integer to roman", []string{"1987", "--to", "roman"}, 0, "MCMLXXXVII\n", ""},
+		{"roman to integer", []string{"MCMLXXXVII", "--to", "int"}, 0, "1987\n", ""},
+		{"default target", []string{"42"}, 0, "XLII\n", ""},
+		{"bad integer", []string{"abc", "--to", "roman"}, 1, "", "invalid integer"},
+		{"bad numeral", []string{"IIII", "--to", "int"}, 1, "", "non-canonical numeral"},
+		{"missing value", []string{"--to", "roman"}, 2, "", "expected exactly one value"},
+		{"bad target", []string{"12", "--to", "hex"}, 2, "", "unknown output format"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var stdout bytes.Buffer
+			var stderr bytes.Buffer
+			code := run(test.args, &stdout, &stderr)
+			if code != test.code {
+				t.Fatalf("run(%v) code = %d, want %d", test.args, code, test.code)
+			}
+			if stdout.String() != test.out {
+				t.Fatalf("run(%v) stdout = %q, want %q", test.args, stdout.String(), test.out)
+			}
+			if test.errPart != "" && !strings.Contains(stderr.String(), test.errPart) {
+				t.Fatalf("run(%v) stderr = %q, want substring %q", test.args, stderr.String(), test.errPart)
+			}
+		})
 	}
 }
